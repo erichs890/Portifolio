@@ -122,37 +122,40 @@ export function ProjectForm({ project, isLoading: externalIsLoading }: ProjectFo
     }
   };
 
-  async function resolveTechNames(names: string[]): Promise<string[]> {
+  async function resolveTechNames(names: string[]): Promise<{ ids: string[]; skipped: string[] }> {
     const ids: string[] = [];
-    for (const name of names) {
-      try {
-        // Try to find existing tech
-        const searchRes = await fetch("/api/technologies");
-        const searchData = await searchRes.json();
-        const techs = searchData.data || [];
-        const existing = techs.find(
-          (t: { name: string }) => t.name.toLowerCase() === name.toLowerCase()
-        );
+    const skipped: string[] = [];
 
-        if (existing) {
-          ids.push(existing.id);
+    // Uma leitura só da lista, em vez de uma por tecnologia.
+    const searchRes = await fetch("/api/technologies");
+    const searchData = await searchRes.json().catch(() => null);
+    const techs: { id: string; name: string }[] = searchData?.data || [];
+    const byName = new Map(techs.map((t) => [t.name.toLowerCase(), t.id]));
+
+    for (const name of [...new Set(names)]) {
+      const existing = byName.get(name.toLowerCase());
+      if (existing) {
+        if (!ids.includes(existing)) ids.push(existing);
+        continue;
+      }
+      try {
+        const createRes = await fetch("/api/technologies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        });
+        const createData = await createRes.json();
+        if (createData.data?.id) {
+          ids.push(createData.data.id);
+          byName.set(name.toLowerCase(), createData.data.id);
         } else {
-          // Create new tech
-          const createRes = await fetch("/api/technologies", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name }),
-          });
-          const createData = await createRes.json();
-          if (createData.data?.id) {
-            ids.push(createData.data.id);
-          }
+          skipped.push(name);
         }
       } catch {
-        // Skip failed techs
+        skipped.push(name);
       }
     }
-    return ids;
+    return { ids, skipped };
   }
 
   const splitList = (text: string, separator: string, max: number) =>
@@ -181,7 +184,7 @@ export function ProjectForm({ project, isLoading: externalIsLoading }: ProjectFo
         .map((t) => t.trim())
         .filter((t) => t.length > 0);
 
-      const techIds = await resolveTechNames(techNames);
+      const { ids: techIds, skipped } = await resolveTechNames(techNames);
 
       const method = project ? "PUT" : "POST";
       const url = project ? `/api/admin/projects/${project.id}` : "/api/admin/projects";
@@ -200,14 +203,20 @@ export function ProjectForm({ project, isLoading: externalIsLoading }: ProjectFo
         }),
       });
 
-      if (!response.ok) throw new Error("Erro na requisição");
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error || `Erro ao salvar projeto (${response.status})`);
+      }
 
       toast.success(
         project ? "Projeto atualizado com sucesso!" : "Projeto criado com sucesso!"
       );
+      if (skipped.length > 0) {
+        toast.error(`Tecnologias não salvas: ${skipped.join(", ")}`);
+      }
       router.push("/admin/projects");
-    } catch {
-      toast.error("Erro ao salvar projeto");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao salvar projeto", { duration: 8000 });
     } finally {
       setIsLoading(false);
     }

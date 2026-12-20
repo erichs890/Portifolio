@@ -28,7 +28,13 @@ export class TechnologyRepository {
   }
 
   async create(data: TechnologyInput): Promise<TechnologyDTO> {
-    const slug = data.slug || generateSlug(data.name);
+    // "C" e "C++" (ou "GDI" e "GDI+") geram o mesmo slug: acrescenta um sufixo
+    // em vez de falhar na restrição de único.
+    const base = data.slug || generateSlug(data.name) || "tech";
+    let slug = base;
+    for (let n = 2; await prisma.technology.findUnique({ where: { slug } }); n++) {
+      slug = `${base}-${n}`;
+    }
 
     const technology = await prisma.technology.create({
       data: {

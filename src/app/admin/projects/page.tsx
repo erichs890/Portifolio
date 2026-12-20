@@ -19,7 +19,8 @@ export default function AdminProjectsPage() {
 
   async function fetchProjects() {
     try {
-      const response = await fetch("/api/admin/projects");
+      // A API pagina de 10 em 10 e esta tela não tem paginação: pede todos.
+      const response = await fetch("/api/admin/projects?pageSize=200");
       const data = await response.json();
       setProjects(data.data.data || []);
     } catch (error) {

@@ -13,10 +13,10 @@ export const CreateProjectSchema = z.object({
   description: z
     .string()
     .min(10, "Descrição deve ter no mínimo 10 caracteres")
-    .max(2000),
-  descriptionEn: z.string().max(2000).optional().or(z.literal("")),
-  longDescription: z.string().max(5000).optional().or(z.literal("")),
-  longDescriptionEn: z.string().max(5000).optional().or(z.literal("")),
+    .max(5000, "Descrição deve ter no máximo 5000 caracteres"),
+  descriptionEn: z.string().max(5000, "Descrição (EN) deve ter no máximo 5000 caracteres").optional().or(z.literal("")),
+  longDescription: z.string().max(50000, "Descrição longa deve ter no máximo 50000 caracteres").optional().or(z.literal("")),
+  longDescriptionEn: z.string().max(50000, "Descrição longa (EN) deve ter no máximo 50000 caracteres").optional().or(z.literal("")),
   summary: z.string().max(220).optional().or(z.literal("")),
   summaryEn: z.string().max(220).optional().or(z.literal("")),
   highlights: z.array(z.string().max(140)).max(3).optional(),
@@ -43,8 +43,8 @@ export const UpdateProjectSchema = CreateProjectSchema.partial();
 export type UpdateProjectInput = z.infer<typeof UpdateProjectSchema>;
 
 export const TechnologySchema = z.object({
-  name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres").max(50),
-  slug: z.string().min(2).max(50).optional(),
+  name: z.string().trim().min(1, "Nome da tecnologia é obrigatório").max(50),
+  slug: z.string().min(1).max(50).optional(),
   color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
   icon: z.string().optional(),
 });
